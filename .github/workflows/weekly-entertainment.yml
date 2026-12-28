@@ -1,0 +1,59 @@
+name: Weekly Entertainment Horizon
+
+on:
+  schedule:
+    # GitHub 定时任务使用 UTC。周日 22:00 UTC = 北京时间周一 06:00，
+    # 与 07:00 的每日任务错开，避免同时调用 AI API。
+    - cron: '0 22 * * 0'
+  workflow_dispatch:
+
+jobs:
+  weekly-entertainment:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v6
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v6
+        with:
+          version: "0.11.26"
+
+      - name: Install dependencies
+        run: uv sync --locked
+
+      - name: Prepare subscriber list
+        env:
+          EMAIL_SUBSCRIBERS: ${{ secrets.EMAIL_SUBSCRIBERS }}
+        run: |
+          mkdir -p data-entertainment
+          if [ -n "$EMAIL_SUBSCRIBERS" ]; then
+            printf '%s\n' "$EMAIL_SUBSCRIBERS" > data-entertainment/subscribers.json
+          fi
+
+      - name: Run weekly entertainment digest
+        env:
+          DOUBAO_API_KEY: ${{ secrets.DOUBAO_API_KEY }}
+          EMAIL_PASSWORD: ${{ secrets.EMAIL_PASSWORD }}
+          HORIZON_WEBHOOK_URL: ${{ secrets.HORIZON_WEBHOOK_URL }}
+        run: >-
+          uv run --locked horizon
+          --config data/config.entertainment.json
+          --data-dir data-entertainment
+
+      - name: Upload weekly digest archive
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: entertainment-weekly
+          path: data-entertainment/summaries/
+          if-no-files-found: ignore
+          retention-days: 30

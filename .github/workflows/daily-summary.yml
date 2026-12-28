@@ -32,10 +32,20 @@ jobs:
       - name: Prepare GitHub Actions config
         run: cp data/config.github.json data/config.json
 
+      - name: Prepare subscriber list
+        env:
+          EMAIL_SUBSCRIBERS: ${{ secrets.EMAIL_SUBSCRIBERS }}
+        run: |
+          mkdir -p data
+          if [ -n "$EMAIL_SUBSCRIBERS" ]; then
+            printf '%s\n' "$EMAIL_SUBSCRIBERS" > data/subscribers.json
+          fi
+
       - name: Run Horizon
         env:
           DOUBAO_API_KEY: ${{ secrets.DOUBAO_API_KEY }}
           LWN_KEY: ${{ secrets.LWN_KEY }}
+          EMAIL_PASSWORD: ${{ secrets.EMAIL_PASSWORD }}
           HORIZON_WEBHOOK_URL: ${{ secrets.HORIZON_WEBHOOK_URL }}
         run: uv run horizon --hours 24
 

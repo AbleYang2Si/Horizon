@@ -1,0 +1,114 @@
+{
+  "ai": {
+    "provider": "doubao",
+    "model": "deepseek-v4.1-flash-economy",
+    "base_url": "https://ark.cn-beijing.volces.com/api/plan/v3",
+    "api_key_env": "DOUBAO_API_KEY",
+    "temperature": 0.3,
+    "max_tokens": 8192,
+    "throttle_sec": 1,
+    "languages": [
+      "zh"
+    ],
+    "analysis_concurrency": 5,
+    "enrichment_concurrency": 5
+  },
+  "processing": {
+    "profiles_dir": "profiles",
+    "default_profile": "entertainment",
+    "profile_settings": {
+      "entertainment": {
+        "threshold": 6.0,
+        "topic_dedup": true
+      }
+    }
+  },
+  "display": {
+    "icon_style": "emoji"
+  },
+  "email": {
+    "enabled": true,
+    "smtp_server": "smtp.qq.com",
+    "smtp_port": 465,
+    "smtp_username": null,
+    "imap_enabled": false,
+    "imap_server": "imap.qq.com",
+    "imap_port": 993,
+    "email_address": "284703000@qq.com",
+    "password_env": "EMAIL_PASSWORD",
+    "sender_name": "Horizon Weekly",
+    "subscribe_keyword": "SUBSCRIBE",
+    "unsubscribe_keyword": "UNSUBSCRIBE"
+  },
+  "sources": {
+    "github": [],
+    "hackernews": {
+      "enabled": false
+    },
+    "rss": [
+      {
+        "name": "What's on Netflix",
+        "url": "https://www.whatsonnetflix.com/feed",
+        "enabled": true,
+        "category": "streaming-netflix",
+        "profile": "entertainment"
+      },
+      {
+        "name": "Decider",
+        "url": "https://decider.com/feed/",
+        "enabled": true,
+        "category": "streaming-recommendations",
+        "profile": "entertainment"
+      }
+    ],
+    "reddit": {
+      "enabled": true,
+      "subreddits": [
+        {
+          "subreddit": "movies",
+          "enabled": true,
+          "sort": "top",
+          "time_filter": "week",
+          "fetch_limit": 25,
+          "min_score": 300,
+          "category": "movies",
+          "profile": "entertainment"
+        },
+        {
+          "subreddit": "television",
+          "enabled": true,
+          "sort": "top",
+          "time_filter": "week",
+          "fetch_limit": 25,
+          "min_score": 300,
+          "category": "tv",
+          "profile": "entertainment"
+        }
+      ],
+      "users": [],
+      "fetch_comments": 5
+    },
+    "google_news": {
+      "enabled": true,
+      "query": "(Netflix OR Disney OR \"Prime Video\" OR Max OR Hulu) (new movie OR new series OR top 10)",
+      "language": "en",
+      "country": "US",
+      "ceid": "US:en",
+      "max_results": 60,
+      "category": "streaming-news",
+      "profile": "entertainment"
+    }
+  },
+  "collection": {
+    "time_window_hours": 168
+  },
+  "digest": {
+    "max_items": 30,
+    "profile_order": [
+      "entertainment"
+    ],
+    "category_groups": {},
+    "default_group": "other",
+    "default_group_limit": null
+  }
+}

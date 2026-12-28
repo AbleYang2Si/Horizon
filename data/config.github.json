@@ -8,8 +8,7 @@
     "max_tokens": 8192,
     "throttle_sec": 1,
     "languages": [
-      "zh",
-      "en"
+      "zh"
     ],
     "analysis_concurrency": 5,
     "enrichment_concurrency": 5
@@ -29,8 +28,29 @@
       "finance-news": {
         "threshold": 7.0,
         "topic_dedup": true
+      },
+      "sports-news": {
+        "threshold": 7.0,
+        "topic_dedup": true
       }
     }
+  },
+  "display": {
+    "icon_style": "emoji"
+  },
+  "email": {
+    "enabled": true,
+    "smtp_server": "smtp.qq.com",
+    "smtp_port": 465,
+    "smtp_username": null,
+    "imap_enabled": false,
+    "imap_server": "imap.qq.com",
+    "imap_port": 993,
+    "email_address": "284703000@qq.com",
+    "password_env": "EMAIL_PASSWORD",
+    "sender_name": "Horizon Daily",
+    "subscribe_keyword": "SUBSCRIBE",
+    "unsubscribe_keyword": "UNSUBSCRIBE"
   },
   "sources": {
     "github": [
@@ -114,6 +134,20 @@
         "profile": "tech-news"
       },
       {
+        "name": "ESPN Sports",
+        "url": "https://www.espn.com/espn/rss/news",
+        "enabled": true,
+        "category": "sports",
+        "profile": "sports-news"
+      },
+      {
+        "name": "BBC Sport",
+        "url": "https://feeds.bbci.co.uk/sport/rss.xml",
+        "enabled": true,
+        "category": "sports",
+        "profile": "sports-news"
+      },
+      {
         "name": "LWN.net",
         "url": "https://lwn.net/headlines/full_text?key=${LWN_KEY}",
         "enabled": false,
@@ -166,7 +200,8 @@
     "profile_order": [
       "tech-news",
       "tech-blog",
-      "finance-news"
+      "finance-news",
+      "sports-news"
     ],
     "category_groups": {},
     "default_group": "other",
