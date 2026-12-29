@@ -1,4 +1,4 @@
-name: Weekly Entertainment Horizon
+name: Weekly Netflix Charts
 
 on:
   schedule:
@@ -39,13 +39,12 @@ jobs:
             printf '%s\n' "$EMAIL_SUBSCRIBERS" > data-entertainment/subscribers.json
           fi
 
-      - name: Run weekly entertainment digest
+      - name: Build and send Netflix weekly charts
         env:
           DOUBAO_API_KEY: ${{ secrets.DOUBAO_API_KEY }}
           EMAIL_PASSWORD: ${{ secrets.EMAIL_PASSWORD }}
-          HORIZON_WEBHOOK_URL: ${{ secrets.HORIZON_WEBHOOK_URL }}
         run: >-
-          uv run --locked horizon
+          uv run --locked python scripts/netflix_weekly.py
           --config data/config.entertainment.json
           --data-dir data-entertainment
 
@@ -63,7 +62,7 @@ jobs:
           publish_dir: ./docs/weekly
           destination_dir: weekly
           keep_files: true
-          commit_message: "🎬 Weekly entertainment digest"
+          commit_message: "🎬 Weekly Netflix charts"
           publish_branch: gh-pages
           enable_jekyll: true
 
@@ -71,7 +70,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v7
         with:
-          name: entertainment-weekly
+          name: netflix-weekly
           path: data-entertainment/summaries/
           if-no-files-found: ignore
           retention-days: 30

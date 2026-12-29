@@ -13,19 +13,6 @@
     "analysis_concurrency": 5,
     "enrichment_concurrency": 5
   },
-  "processing": {
-    "profiles_dir": "profiles",
-    "default_profile": "entertainment",
-    "profile_settings": {
-      "entertainment": {
-        "threshold": 6.0,
-        "topic_dedup": true
-      }
-    }
-  },
-  "display": {
-    "icon_style": "emoji"
-  },
   "email": {
     "enabled": true,
     "smtp_server": "smtp.qq.com",
@@ -41,74 +28,12 @@
     "unsubscribe_keyword": "UNSUBSCRIBE"
   },
   "sources": {
-    "github": [],
-    "hackernews": {
-      "enabled": false
-    },
-    "rss": [
-      {
-        "name": "What's on Netflix",
-        "url": "https://www.whatsonnetflix.com/feed",
-        "enabled": true,
-        "category": "streaming-netflix",
-        "profile": "entertainment"
-      },
-      {
-        "name": "Decider",
-        "url": "https://decider.com/feed/",
-        "enabled": true,
-        "category": "streaming-recommendations",
-        "profile": "entertainment"
-      }
-    ],
+    "rss": [],
     "reddit": {
-      "enabled": true,
-      "subreddits": [
-        {
-          "subreddit": "movies",
-          "enabled": true,
-          "sort": "top",
-          "time_filter": "week",
-          "fetch_limit": 25,
-          "min_score": 300,
-          "category": "movies",
-          "profile": "entertainment"
-        },
-        {
-          "subreddit": "television",
-          "enabled": true,
-          "sort": "top",
-          "time_filter": "week",
-          "fetch_limit": 25,
-          "min_score": 300,
-          "category": "tv",
-          "profile": "entertainment"
-        }
-      ],
-      "users": [],
-      "fetch_comments": 5
+      "enabled": false,
+      "subreddits": [],
+      "users": []
     },
-    "google_news": {
-      "enabled": true,
-      "query": "(Netflix OR Disney OR \"Prime Video\" OR Max OR Hulu) (new movie OR new series OR top 10)",
-      "language": "en",
-      "country": "US",
-      "ceid": "US:en",
-      "max_results": 60,
-      "category": "streaming-news",
-      "profile": "entertainment"
-    }
-  },
-  "collection": {
-    "time_window_hours": 168
-  },
-  "digest": {
-    "max_items": 30,
-    "profile_order": [
-      "entertainment"
-    ],
-    "category_groups": {},
-    "default_group": "other",
-    "default_group_limit": null
+    "google_news": null
   }
 }

@@ -27,7 +27,7 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--data-dir", default="data-entertainment")
     parser.add_argument("--output-dir", default="docs/weekly")
     parser.add_argument("--lang", default="zh")
-    parser.add_argument("--title", default="影视与流媒体周报")
+    parser.add_argument("--title", default="Netflix 电影与电视剧周榜")
     return parser.parse_args()
 
 
