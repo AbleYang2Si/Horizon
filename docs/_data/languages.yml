@@ -33,7 +33,7 @@
         note: "基于 AI 的内容分析与 0-10 评分体系"
       - title: Netflix 周榜
         url: weekly/
-        note: "美国、香港、韩国电影与电视剧 Top 10，每周一更新"
+        note: "全球英语/非英语及香港、韩国电影与电视剧 Top 10，每周一更新"
 - code: en
   name: English
   dir: ltr

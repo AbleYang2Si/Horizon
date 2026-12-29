@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build and send the weekly Netflix Top 10 report for selected regions."""
+"""Build and send weekly Netflix global and regional Top 10 reports."""
 
 from __future__ import annotations
 
@@ -12,19 +12,25 @@ from dataclasses import dataclass
 from datetime import date, datetime, timedelta, timezone
 from io import TextIOWrapper
 from pathlib import Path
-from typing import Iterable, TextIO
+from typing import Callable, Iterable, TextIO, TypeVar
 from urllib.request import Request, urlopen
 
 ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-TSV_URL = "https://www.netflix.com/tudum/top10/data/all-weeks-countries.tsv"
-REGIONS = (("US", "美国"), ("HK", "香港"), ("KR", "韩国"))
-REGION_NAMES = dict(REGIONS)
-CATEGORY_NAMES = {"Films": "电影", "TV": "电视剧"}
-REQUIRED_COLUMNS = {
-    "country_iso2",
+COUNTRY_TSV_URL = "https://www.netflix.com/tudum/top10/data/all-weeks-countries.tsv"
+GLOBAL_TSV_URL = "https://www.netflix.com/tudum/top10/data/all-weeks-global.tsv"
+GLOBAL_KEY = "GLOBAL"
+REGIONS = (("HK", "香港"), ("KR", "韩国"))
+COUNTRY_CATEGORIES = {"Films": "电影", "TV": "电视剧"}
+GLOBAL_CATEGORIES = {
+    "Films (English)": "英语电影",
+    "Films (Non-English)": "非英语电影",
+    "TV (English)": "英语电视剧",
+    "TV (Non-English)": "非英语电视剧",
+}
+COMMON_COLUMNS = {
     "week",
     "category",
     "weekly_rank",
@@ -32,6 +38,7 @@ REQUIRED_COLUMNS = {
     "cumulative_weeks_in_top_10",
 }
 BEIJING_TZ = timezone(timedelta(hours=8))
+T = TypeVar("T")
 
 
 class ChartDataError(ValueError):
@@ -46,23 +53,40 @@ class ChartEntry:
 
 
 @dataclass(frozen=True)
-class RegionChart:
-    iso2: str
+class ChartCategory:
+    key: str
+    label: str
+    entries: tuple[ChartEntry, ...]
+
+
+@dataclass(frozen=True)
+class ChartGroup:
+    key: str
     name: str
     week_end: date
-    films: tuple[ChartEntry, ...]
-    tv: tuple[ChartEntry, ...]
+    categories: tuple[ChartCategory, ...]
 
     def entries(self) -> Iterable[ChartEntry]:
-        return (*self.films, *self.tv)
+        for category in self.categories:
+            yield from category.entries
 
 
-def parse_chart(stream: TextIO | Iterable[str]) -> list[RegionChart]:
-    """Select the latest complete Films and TV top 10 for each region."""
+def _parse_chart(
+    stream: TextIO | Iterable[str],
+    *,
+    group_names: dict[str, str],
+    category_names: dict[str, str],
+    country_rows: bool,
+) -> list[ChartGroup]:
+    """Select the latest complete top 10 for every requested chart category."""
     reader = csv.DictReader(stream, delimiter="\t")
     if reader.fieldnames is None:
         raise ChartDataError("Netflix chart TSV is empty")
-    missing = REQUIRED_COLUMNS.difference(reader.fieldnames)
+
+    required = set(COMMON_COLUMNS)
+    if country_rows:
+        required.add("country_iso2")
+    missing = required.difference(reader.fieldnames)
     if missing:
         raise ChartDataError(f"Netflix chart TSV is missing columns: {sorted(missing)}")
 
@@ -70,9 +94,13 @@ def parse_chart(stream: TextIO | Iterable[str]) -> list[RegionChart]:
     selected: dict[str, dict[tuple[str, int], ChartEntry]] = {}
 
     for line_number, row in enumerate(reader, start=2):
-        iso2 = (row.get("country_iso2") or "").strip()
+        group_key = (
+            (row.get("country_iso2") or "").strip()
+            if country_rows
+            else GLOBAL_KEY
+        )
         category = (row.get("category") or "").strip()
-        if iso2 not in REGION_NAMES or category not in CATEGORY_NAMES:
+        if group_key not in group_names or category not in category_names:
             continue
 
         try:
@@ -80,15 +108,15 @@ def parse_chart(stream: TextIO | Iterable[str]) -> list[RegionChart]:
         except ValueError as exc:
             raise ChartDataError(f"Invalid week on TSV line {line_number}") from exc
 
-        if iso2 in latest:
-            if week_end < latest[iso2]:
+        if group_key in latest:
+            if week_end < latest[group_key]:
                 continue
-            if week_end > latest[iso2]:
-                latest[iso2] = week_end
-                selected[iso2] = {}
+            if week_end > latest[group_key]:
+                latest[group_key] = week_end
+                selected[group_key] = {}
         else:
-            latest[iso2] = week_end
-            selected[iso2] = {}
+            latest[group_key] = week_end
+            selected[group_key] = {}
 
         try:
             rank = int((row.get("weekly_rank") or "").strip())
@@ -112,44 +140,63 @@ def parse_chart(stream: TextIO | Iterable[str]) -> list[RegionChart]:
             weeks = 0
 
         key = (category, rank)
-        existing = selected[iso2].get(key)
+        existing = selected[group_key].get(key)
         if existing is not None and existing.title != title:
             raise ChartDataError(
-                f"Duplicate {iso2} {category} rank {rank} for {week_end}"
+                f"Duplicate {group_key} {category} rank {rank} for {week_end}"
             )
-        selected[iso2][key] = ChartEntry(rank=rank, title=title, weeks=weeks)
+        selected[group_key][key] = ChartEntry(rank=rank, title=title, weeks=weeks)
 
-    charts = []
-    for iso2, name in REGIONS:
-        if iso2 not in latest:
-            raise ChartDataError(f"No Netflix chart found for {iso2}")
+    groups = []
+    for group_key, group_name in group_names.items():
+        if group_key not in latest:
+            raise ChartDataError(f"No Netflix chart found for {group_key}")
 
-        categories = {}
-        for category in CATEGORY_NAMES:
+        categories = []
+        for category, label in category_names.items():
             entries = []
             for rank in range(1, 11):
-                entry = selected[iso2].get((category, rank))
+                entry = selected[group_key].get((category, rank))
                 if entry is None:
                     raise ChartDataError(
-                        f"Incomplete {iso2} {category} chart for {latest[iso2]}: "
-                        f"missing rank {rank}"
+                        f"Incomplete {group_key} {category} chart for "
+                        f"{latest[group_key]}: missing rank {rank}"
                     )
                 entries.append(entry)
-            categories[category] = tuple(entries)
+            categories.append(
+                ChartCategory(key=category, label=label, entries=tuple(entries))
+            )
 
-        charts.append(
-            RegionChart(
-                iso2=iso2,
-                name=name,
-                week_end=latest[iso2],
-                films=categories["Films"],
-                tv=categories["TV"],
+        groups.append(
+            ChartGroup(
+                key=group_key,
+                name=group_name,
+                week_end=latest[group_key],
+                categories=tuple(categories),
             )
         )
-    return charts
+    return groups
 
 
-def fetch_chart(url: str = TSV_URL) -> list[RegionChart]:
+def parse_country_chart(stream: TextIO | Iterable[str]) -> list[ChartGroup]:
+    return _parse_chart(
+        stream,
+        group_names=dict(REGIONS),
+        category_names=COUNTRY_CATEGORIES,
+        country_rows=True,
+    )
+
+
+def parse_global_chart(stream: TextIO | Iterable[str]) -> ChartGroup:
+    return _parse_chart(
+        stream,
+        group_names={GLOBAL_KEY: "全球"},
+        category_names=GLOBAL_CATEGORIES,
+        country_rows=False,
+    )[0]
+
+
+def fetch_tsv(url: str, parser: Callable[[TextIO], T]) -> T:
     request = Request(
         url,
         headers={
@@ -161,15 +208,15 @@ def fetch_chart(url: str = TSV_URL) -> list[RegionChart]:
         compressed = (response.headers.get("Content-Encoding") or "").lower() == "gzip"
         stream = gzip.GzipFile(fileobj=response) if compressed else response
         with TextIOWrapper(stream, encoding="utf-8-sig", newline="") as text:
-            return parse_chart(text)
+            return parser(text)
 
 
-def read_chart(path: Path) -> list[RegionChart]:
+def read_tsv(path: Path, parser: Callable[[TextIO], T]) -> T:
     with path.open("r", encoding="utf-8-sig", newline="") as handle:
-        return parse_chart(handle)
+        return parser(handle)
 
 
-def unique_titles(charts: list[RegionChart]) -> list[str]:
+def unique_titles(charts: list[ChartGroup]) -> list[str]:
     return list(
         dict.fromkeys(
             entry.title for chart in charts for entry in chart.entries()
@@ -234,13 +281,14 @@ def format_title(entry: ChartEntry, translations: dict[str, str]) -> str:
 
 
 def render_report(
-    charts: list[RegionChart], translations: dict[str, str] | None = None
+    charts: list[ChartGroup], translations: dict[str, str] | None = None
 ) -> str:
     translations = translations or {}
     week_ends = {chart.week_end for chart in charts}
     same_week = len(week_ends) == 1
+    chart_count = sum(len(chart.categories) for chart in charts)
     lines = [
-        "# Netflix 美国、香港、韩国电影与电视剧周榜",
+        "# Netflix 全球与香港、韩国电影及电视剧周榜",
         "",
     ]
 
@@ -249,25 +297,23 @@ def render_report(
         week_start = week_end - timedelta(days=6)
         lines.append(
             f"> 统计周期：{week_start.isoformat()} 至 {week_end.isoformat()}。"
-            "包含 3 个地区、6 个榜单，每榜前 10 名。"
+            f"共 {chart_count} 个榜单，每榜前 10 名。"
         )
     else:
-        lines.append("> 以下为各地区最新一期官方周榜，统计周期分别标注。")
+        lines.append("> 以下为各榜单最新一期官方周榜，统计周期分别标注。")
     lines.append("")
 
     for chart in charts:
-        period = (
-            f"{chart.week_end - timedelta(days=6)} 至 {chart.week_end}"
-        )
+        period = f"{chart.week_end - timedelta(days=6)} 至 {chart.week_end}"
         if not same_week:
             lines.append(f"## {chart.name}（{period}）")
         else:
             lines.append(f"## {chart.name}")
         lines.append("")
 
-        for category, entries in (("电影", chart.films), ("电视剧", chart.tv)):
-            lines.extend((f"### {category} Top 10", ""))
-            for entry in entries:
+        for category in chart.categories:
+            lines.extend((f"### {category.label} Top 10", ""))
+            for entry in category.entries:
                 weeks = (
                     f"；累计在榜 {entry.weeks} 周" if entry.weeks > 0 else ""
                 )
@@ -278,7 +324,7 @@ def render_report(
 
     source_note = (
         "数据来源：[Netflix Tudum Top 10](https://www.netflix.com/tudum/top10/) "
-        "官方地区周榜；“累计在榜周数”为该条目进入当地区前 10 的累计周数。"
+        "官方全球及地区周榜；“累计在榜周数”为该条目进入对应榜单前 10 的累计周数。"
     )
     if translations:
         source_note += "中文标题为 AI 辅助翻译，请以括号内的原始标题为准。"
@@ -292,9 +338,16 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--config", default="data/config.entertainment.json")
     parser.add_argument("--data-dir", default="data-entertainment")
     parser.add_argument(
+        "--country-input",
         "--input",
+        dest="country_input",
         type=Path,
-        help="Read a downloaded TSV instead of fetching Netflix (for replay/tests).",
+        help="Read a downloaded country TSV instead of fetching Netflix.",
+    )
+    parser.add_argument(
+        "--global-input",
+        type=Path,
+        help="Read a downloaded global TSV instead of fetching Netflix.",
     )
     parser.add_argument(
         "--date",
@@ -315,7 +368,17 @@ def main() -> None:
     else:
         report_date = datetime.now(BEIJING_TZ).date().isoformat()
 
-    charts = read_chart(args.input) if args.input else fetch_chart()
+    country_charts = (
+        read_tsv(args.country_input, parse_country_chart)
+        if args.country_input
+        else fetch_tsv(COUNTRY_TSV_URL, parse_country_chart)
+    )
+    global_chart = (
+        read_tsv(args.global_input, parse_global_chart)
+        if args.global_input
+        else fetch_tsv(GLOBAL_TSV_URL, parse_global_chart)
+    )
+    charts = [global_chart, *country_charts]
     titles = unique_titles(charts)
 
     from src.storage.manager import StorageManager
@@ -352,7 +415,7 @@ def main() -> None:
     from src.services.email import EmailManager
 
     latest_week = max(chart.week_end for chart in charts)
-    subject = f"Netflix 周榜：美国、香港、韩国（截至 {latest_week.isoformat()}）"
+    subject = f"Netflix 全球及香港、韩国周榜（截至 {latest_week.isoformat()}）"
     email = EmailManager(config.email)
     sent = email.send_daily_summary(report, subject, subscribers, language="zh")
     print(f"Sent weekly Netflix report to {sent}/{len(subscribers)} subscribers")
