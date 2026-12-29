@@ -31,6 +31,9 @@
       - title: 评分系统
         url: scoring
         note: "基于 AI 的内容分析与 0-10 评分体系"
+      - title: 影视周报
+        url: weekly/
+        note: "电影、剧集与流媒体动态，每周一更新"
 - code: en
   name: English
   dir: ltr
