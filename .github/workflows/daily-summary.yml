@@ -1,7 +1,7 @@
 name: Daily Horizon Summary
 
 on:
-  # 定时改由 Mac Mini 的 launchd 在每天 08:30 触发 workflow_dispatch，
+  # 定时改由 vm-build 的 systemd timer 在每天 08:30 触发 workflow_dispatch，
   # 避免 GitHub schedule 延迟数小时才启动。
   workflow_dispatch:
 

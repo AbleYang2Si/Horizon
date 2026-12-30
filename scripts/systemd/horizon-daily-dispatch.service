@@ -1,0 +1,13 @@
+[Unit]
+Description=Dispatch Horizon daily summary GitHub workflow
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=vm-build
+Group=vm-build
+Environment=HOME=/home/vm-build
+Environment=TZ=Asia/Shanghai
+Environment=HORIZON_GITHUB_REPO=AbleYang2Si/Horizon
+ExecStart=/home/vm-build/.local/bin/dispatch-daily-summary.sh
