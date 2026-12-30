@@ -1,12 +1,14 @@
 """Right-to-left layout of published digests."""
 import asyncio
+import json
 from collections import defaultdict
 from pathlib import Path
 
 import pytest
 from rich.console import Console
 
-from src.ai.localization import isolate, isolate_ltr, is_rtl
+from src.ai import localization
+from src.ai.localization import get_labels, isolate, isolate_ltr, is_rtl
 from src.models import Config
 from src.processing import ProfileRegistry
 from src.services.pages import save_pages_post
@@ -18,10 +20,34 @@ PROFILES = Path(__file__).resolve().parents[1] / "profiles"
 
 @pytest.mark.parametrize("language,expected", [
     ("ar", True), ("ar-SA", True), ("ar_EG", True), ("fa", True), ("he", True), ("ur", True),
+    ("ur-Latn", False), ("UR_latn_PK", False), ("ur-PK", True),
     ("en", False), ("zh", False), ("ru", False), ("fr", False), ("arc", False),
 ])
 def test_is_rtl(language, expected) -> None:
     assert is_rtl(language) is expected
+
+
+def test_locale_lookup_normalizes_exact_tags_only(tmp_path, monkeypatch):
+    for tag, title in [("en", "Daily"), ("ur-Latn", "Rozana")]:
+        locale = {"direction": "ltr", "labels": {"header": title}}
+        (tmp_path / f"{tag}.json").write_text(json.dumps(locale), encoding="utf-8")
+    for tag, locale in localization._load_locales(tmp_path).items():
+        monkeypatch.setitem(localization.LABELS, tag, locale["labels"])
+    assert get_labels("UR_latn")["header"] == "Rozana"
+    assert get_labels("ar-SA")["header"] == "Daily"
+
+
+@pytest.mark.parametrize("change,error", [
+    ({"direction": "auto"}, "direction"),
+    ({"labels": {}}, "count"),
+    ({"labels": {"count": "{wrong}"}}, "placeholders"),
+])
+def test_invalid_locale(tmp_path, change, error):
+    base = {"direction": "ltr", "labels": {"count": "{total}"}}
+    for tag, locale in [("en", base), ("fr", base | change)]:
+        (tmp_path / f"{tag}.json").write_text(json.dumps(locale), encoding="utf-8")
+    with pytest.raises(ValueError, match=error):
+        localization._load_locales(tmp_path)
 
 
 def _post_body(tmp_path, monkeypatch, language: str) -> str:
@@ -35,6 +61,13 @@ def test_pages_post_is_wrapped_in_a_right_to_left_markdown_block(tmp_path, monke
 
     assert body.startswith('<div dir="rtl" lang="ar" markdown="1">\n\n{% raw %}\n## عنوان')
     assert body.endswith("{% endraw %}\n\n</div>\n")
+
+
+def test_pages_post_quotes_the_language_for_yaml(tmp_path, monkeypatch) -> None:
+    monkeypatch.chdir(tmp_path)
+    post = save_pages_post("# Nyheter\n\nTekst", "2026-12-24", "no")
+
+    assert 'lang: "no"\n' in post.read_text(encoding="utf-8")
 
 
 @pytest.mark.parametrize("language", ["en", "zh", "ru", "fr"])

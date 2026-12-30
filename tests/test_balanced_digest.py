@@ -351,6 +351,7 @@ def test_publisher_completes_profile_order_without_changing_config() -> None:
         "entertainment",
         "finance-news",
         "flightsim-news",
+        "science-news",
         "sports-news",
     ]
 

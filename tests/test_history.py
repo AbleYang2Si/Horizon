@@ -136,10 +136,17 @@ def test_legacy_headings_and_chinese_search(tmp_path, level):
         ("한글", "News", "\u1112\u1161\u11ab\u1100\u1173\u11af", "한국"),
         ("أول هاتف مطوَّر محليًا", "News", "مطور", "محل"),
         ("هاتف مطور محليا", "News", "محليًا", "محل"),
+        ("生成ＡＩの普及", "News", "AI", "AI2"),
+        ("OpenAI", "News", "ＯｐｅｎＡＩ", "ＡＩ"),
+        ("Ｃ＋＋入門", "News", "C++", "C#"),
+        ("Python 3.13", "News", "３．１３", "３．１２"),
+        ("Ｘ２", "News", "X2", "X²"),
+        ("ＩＴ企業", "News", "ＩＴ", "it"),
     ],
     ids=[
         "ru", "ar", "ar-latin-name", "ja", "ja-one-kanji", "ko", "de", "fr-nfd", "de-nfd", "ko-nfd",
         "ar-marks-in-digest", "ar-marks-in-query",
+        "ja-fullwidth", "fullwidth-query", "cpp", "version", "superscript", "fullwidth-stopword",
     ],
 )
 def test_search_in_other_languages(tmp_path, title, summary, query, unrelated):
@@ -181,6 +188,27 @@ def test_bm25_prioritizes_specific_project_and_title(tmp_path):
     results = search(HistorySearchTool(tmp_path), "Atlas inference performance")
 
     assert results[0]["url"] == "https://example.com/relevant"
+
+
+def test_bm25_combines_partial_matches_and_breaks_ties_by_date(tmp_path):
+    (tmp_path / "horizon-2026-03-31.md").write_text(
+        story("Atlas release", "Preview", "https://example.com/old")
+        + story("Atlas inference", "Preview", "https://example.com/both"),
+        encoding="utf-8",
+    )
+    (tmp_path / "horizon-2026-04-01.md").write_text(
+        story("Atlas release", "Preview", "https://example.com/new")
+        + story("Other release", "Preview", "https://example.com/other"),
+        encoding="utf-8",
+    )
+
+    results = search(HistorySearchTool(tmp_path), "Atlas inference missing")
+
+    assert [result["url"] for result in results] == [
+        "https://example.com/both",
+        "https://example.com/new",
+        "https://example.com/old",
+    ]
 
 
 def test_version_numbers_do_not_match_unrelated_versions(tmp_path):

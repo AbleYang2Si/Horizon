@@ -9,6 +9,8 @@ from src.scrapers.social import post_title
 @pytest.mark.parametrize("prefix, expected", [
     ("GPT-6.3 is out. ", "GPT-6.3 is out."),
     ("Ask @jay.bsky.social! ", "Ask @jay.bsky.social!"),
+    ("Following @alice.例え.jp ", "Following @alice.例え.jp ".ljust(80, "x")),
+    ("Café au lait. Suite ", "Café au lait."),
     ("It works!🔥 ", "It works!"),
     ("What?! Really ", "What?!"),
     ("模型发布了。", "模型发布了。"),

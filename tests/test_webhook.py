@@ -450,6 +450,29 @@ class TestWebhookRedaction:
             "https://hooks.slack.com/services/T000/B000/secret-token"
         ) == "https://hooks.slack.com/services/<redacted>"
 
+    @pytest.mark.parametrize("domain", ["feishu.cn", "larksuite.com", "larkoffice.com"])
+    def test_redact_feishu_and_lark_hooks(self, domain):
+        prefix = f"https://open.{domain}/open-apis/bot/v2/hook/"
+        assert redact_url(prefix + "secret?foo=bar#frag") == prefix + "<redacted>"
+
+    @pytest.mark.parametrize("url", [
+        "https://open.feishu.cn/docs/bot",
+        "https://evilfeishu.cn/open-apis/bot/v2/hook/other",
+    ])
+    def test_unrelated_paths_are_unchanged(self, url):
+        assert redact_url(url) == url
+
+    @pytest.mark.parametrize("userinfo, host", [
+        ("alice:secret", "example.com:8443"),
+        ("secret", "example.com"),
+        ("alice:secret", "[2001:db8::1]:8443"),
+        ("alice:secret", "example.com:abc"),
+        ("alice:secret", ""),
+    ])
+    def test_redact_embedded_credentials(self, userinfo, host):
+        expected = f"https://<redacted>@{host}/hook" if host else "<redacted-url>"
+        assert redact_url(f"https://{userinfo}@{host}/hook?token=q") == expected
+
     def test_redact_headers_masks_sensitive_values(self):
         assert redact_headers({"Authorization": "Bearer secret", "X-Trace": "ok"}) == {
             "Authorization": "<redacted>",
@@ -554,6 +577,26 @@ class TestWebhookNotifier:
         request = send_request(variables, request_body=template)
         assert request.method == "POST"
         assert request.headers["Content-Type"] == "application/x-www-form-urlencoded"
+
+    def test_post_form_preserves_placeholder_values(self, send_request):
+        title = "R&D in C++"
+        summary = "今日资讯\nA+B & x%20y"
+        link = "https://example.org/?a=1&b=2"
+        request = send_request(
+            {"message_title": title, "summary": summary + "---omitted text", "item_url": link},
+            request_body=(
+                "title=#{message_title}&message=#{summary?limit=20&split=---}"
+                "&url=#{item_url}&tag=AI+news"
+            ),
+        )
+        assert parse_qs(request.content.decode(), keep_blank_values=True) == {
+            "title": [title], "message": [summary], "url": [link], "tag": ["AI news"],
+        }
+
+    def test_post_raw_summary_that_looks_like_form_data(self, send_request):
+        summary = "x=A+B & x%20y"
+        request = send_request({"summary": summary}, request_body="#{summary}")
+        assert request.content.decode() == summary
 
     def test_custom_headers(self, send_request):
         request = send_request({}, request_body={"key": "value"}, headers="X-Auth: token123\nX-Secret: abc")
@@ -1246,6 +1289,39 @@ class TestURLValidation:
         config = WebhookConfig(enabled=True, url_env=_TEST_URL_ENV)
         with pytest.raises(ValueError, match=message):
             WebhookNotifier(config)
+
+    @pytest.mark.parametrize(
+        "url, secret",
+        [
+            ("https://alice:super-secret@example.com/hook", "super-secret"),
+            ("http://localhost/hook?key=secret-query-key", "secret-query-key"),
+            (
+                "https://open.feishu.cn:abc/open-apis/bot/v2/hook/secret-feishu-token",
+                "secret-feishu-token",
+            ),
+        ],
+    )
+    def test_invalid_url_error_redacts_secrets(self, monkeypatch, url, secret):
+        monkeypatch.setenv(_TEST_URL_ENV, url)
+        config = WebhookConfig(enabled=True, url_env=_TEST_URL_ENV)
+        with pytest.raises(ValueError) as exc_info:
+            WebhookNotifier(config)
+        assert secret not in str(exc_info.value)
+
+    def test_build_preview_redacts_feishu_url(self, monkeypatch):
+        monkeypatch.setenv(
+            _TEST_URL_ENV,
+            "https://open.feishu.cn/open-apis/bot/v2/hook/secret-feishu-token",
+        )
+        config = WebhookConfig(
+            enabled=True,
+            url_env=_TEST_URL_ENV,
+            platform="feishu",
+            layout="collapsible",
+        )
+        notifier = WebhookNotifier(config, console=MagicMock())
+        preview = notifier.build_preview({"date": "2026-12-28", "summary": "hello"})
+        assert preview["url"] == "https://open.feishu.cn/open-apis/bot/v2/hook/<redacted>"
 
     @pytest.mark.parametrize("url_env", [_TEST_URL_ENV, None])
     def test_missing_url(self, monkeypatch, url_env):

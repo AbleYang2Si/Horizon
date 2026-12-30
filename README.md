@@ -4,6 +4,7 @@
 <p><strong>Enjoy the News itself. Leave others to Horizon</strong></p>
 
 <a href="https://trendshift.io/repositories/22864?utm_source=repository-badge&amp;utm_medium=badge&amp;utm_campaign=badge-repository-22864" target="_blank" rel="noopener noreferrer"><picture><source media="(prefers-color-scheme: dark)" srcset="https://trendshift.io/api/badge/repositories/22864?theme=dark"/><img src="https://trendshift.io/api/badge/repositories/22864" alt="Thysrael/Horizon | Trendshift" width="250" height="55"/></picture></a>
+<a href="https://trendoday.com/github/trending/weekly/2026/12/28?entry=%2FThysrael%2FHorizon#entry-%2FThysrael%2FHorizon" target="_blank" rel="noopener noreferrer"><picture><source media="(prefers-color-scheme: dark)" srcset="https://trendoday.com/badge/github/repo/thysrael/horizon.svg?v=rank-history-4&amp;source=github-trending-weekly&amp;date=2026-12-28&amp;theme=dark"/><img src="https://trendoday.com/badge/github/repo/thysrael/horizon.svg?v=rank-history-4&amp;source=github-trending-weekly&amp;date=2026-12-28" alt="GitHub Trending Weekly #1 · Dec 28, 2026" width="264" height="54"/></picture></a>
 <a href="https://hellogithub.com/repository/Thysrael/Horizon" target="_blank"><img src="https://abroad.hellogithub.com/v1/widgets/recommend.svg?rid=7a4b606e28e4477998d35851cf4fdddf&claim_uid=rtjnLkYT7ziQJUG" alt="Featured｜HelloGitHub" style="width: 250px; height: 54px;" width="250" height="54" /></a>
 <br>
 
@@ -108,6 +109,7 @@ A profile is a reusable set of editorial rules: **what belongs, what's worth kee
 | Financial news | `finance-news` | Market/company summary and background, with direct impact when useful |
 | AI creator material | `ai-creator` | Summary, with timely hooks and content angles when useful |
 | Flight simulation | `flightsim-news` | Releases and background, with what it means for simmers and community discussion |
+| Science and research | `science-news` | Findings and background, with the strength and limits of the evidence and community discussion when useful |
 
 Pin a profile to a source, pass a candidate list, or let AI choose automatically. Want your own criteria? Copy a profile folder and edit Markdown—no Python changes required. [Customize a profile →](docs/profiles.md)
 
@@ -195,15 +197,24 @@ Generated briefings are saved to `data/summaries/` (or `<data-dir>/summaries/`).
 
 **Docker**
 
+Compose mounts `.env` as a read-only file. If a previous run created a
+directory named `.env`, check its contents and move it outside the checkout
+before copying the examples. If you can't move it, use a fresh checkout.
+An empty `.env` works if you supply credentials another way.
+
 ```bash
 git clone https://github.com/Thysrael/Horizon.git
 cd Horizon
+
+# Create missing files, then add your API keys to .env and edit your sources in data/config.json.
+test -e .env || cp .env.example .env
+test -e data/config.json || cp data/config.example.json data/config.json
 
 # Optional: build with comma-separated extras before the first run
 docker compose build --build-arg EXTRAS=openbb horizon
 
 # Run
-docker compose run --rm horizon [OPTIONS]
+docker compose run --rm horizon
 ```
 
 Full-text extraction with `trafilatura` is included in the base install. The `twitter` extra requires a Playwright browser and system packages not installed in the default `Dockerfile`.
