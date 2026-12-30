@@ -2,7 +2,7 @@ name: Weekly Netflix Charts
 
 on:
   schedule:
-    # 北京时间每周一 06:18 运行，与 07:18 的日报错开，避免同时调用 AI API。
+    # 北京时间每周一 06:18 运行，与 08:30 的日报错开，避免同时调用 AI API。
     - cron: '18 6 * * 1'
       timezone: "Asia/Shanghai"
   workflow_dispatch:
